@@ -23,6 +23,8 @@ export async function addEntry(_: ActionState, fd: FormData): Promise<ActionStat
 export async function deleteEntry(fd: FormData) {
   const user = await requireUser();
   await assertFeature(user, "finance");
-  await prisma.financeEntry.deleteMany({ where: { id: String(fd.get("id")), userId: user.id } });
-  revalidatePath("/painel/financeiro");
+  const id = String(fd.get("id"));
+  await prisma.refuel.deleteMany({ where: { entryId: id, userId: user.id } }); // abastecimento ligado a essa despesa
+  await prisma.financeEntry.deleteMany({ where: { id, userId: user.id } });
+  revalidatePath("/painel/financeiro"); revalidatePath("/painel/combustivel");
 }

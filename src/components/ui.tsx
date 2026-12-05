@@ -28,11 +28,11 @@ export function FormMessage({ state }: { state: ActionState }) {
   return null;
 }
 
-export function Field({ label, name, state, hint, children }: { label: string; name: string; state?: ActionState; hint?: string; children: React.ReactNode }) {
+export function Field({ label, name, id, state, hint, children }: { label: string; name: string; id?: string; state?: ActionState; hint?: string; children: React.ReactNode }) {
   const err = state?.fields?.[name];
   return (
     <div>
-      <label htmlFor={name} className="label">{label}</label>
+      <label htmlFor={id ?? name} className="label">{label}</label>
       {children}
       {err ? <p data-field-error className="mt-1 text-sm font-bold text-red-700">{err}</p> : hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
     </div>

@@ -94,6 +94,30 @@ async function makeQuote(p, client, beforeClick) {
   const netTxt = await A.locator('a:has-text("Ficou pra você este mês")').innerText().catch(() => '');
   ok(netTxt.includes((totalQ - 50).toFixed(2).replace('.', ',')) && netTxt.includes('ajudante'), 'painel inicial mostra "Ficou pra você este mês" já descontando ajudante e material');
   await A.goto(B + '/painel/financeiro?aba=divisao'); ok(await A.isVisible('text=Ficou pra você') && await A.isVisible('text=Pago a ajudantes'), 'financeiro tem a aba Divisão por serviço');
+  // Combustível: veículo, calculadora → despesa ligada ao orçamento, abastecimentos e consumo real, cobrar no orçamento
+  // (aId já definido acima)
+  await A.goto(B + '/painel/combustivel'); ok(await A.isVisible('text=Cadastre seu veículo'), 'combustível pede o cadastro do veículo na primeira vez');
+  await A.click('button:has-text("Moto · 35 km/l")'); await A.fill('[id="price-novo"]', '6,30'); await A.click('button:has-text("Adicionar veículo")'); await A.waitForSelector('text=Quanto custa ir até o cliente?');
+  ok(sql(`select name||'|'||"kmPerLiter" from "Vehicle" where "userId"='${aId}'`) === 'Moto|35.00', 'cadastra o veículo com o consumo');
+  await A.fill('#km', '15'); await A.waitForTimeout(200);
+  ok((await A.locator('[data-custo]').innerText()).replace(/\s/g, ' ') === 'R$ 5,40', `calculadora mostra o custo da ida e volta (${await A.locator('[data-custo]').innerText()})`);
+  await A.selectOption('#quoteId', qid); await A.click('button:has-text("Lançar como despesa")'); await A.waitForTimeout(2500);
+  ok(sql(`select f.amount||'|'||c.name from "FinanceEntry" f join "BudgetCategory" c on c.id=f."categoryId" where f."userId"='${aId}' and f."autoKind"='combustivel' and f."quoteId"='${qid}'`) === '5.40|Combustível / transporte', 'deslocamento vira despesa na categoria combustível, ligada ao orçamento');
+  await A.goto(B + '/painel'); ok((await A.locator('a:has-text("Ficou pra você este mês")').innerText()).includes('combustível'), '"Ficou pra você" desconta o combustível do serviço');
+  await A.goto(B + '/painel/combustivel');
+  await A.fill('#r-total', '50,00'); await A.fill('#r-price', '6,25'); await A.fill('#r-odometer', '10000'); await A.click('button:has-text("Registrar abastecimento")'); await A.waitForTimeout(2500);
+  await A.fill('#r-total', '40,00'); await A.fill('#r-liters', '8'); await A.fill('#r-odometer', '10280'); await A.click('button:has-text("Registrar abastecimento")'); await A.waitForTimeout(2500);
+  ok(sql(`select count(*)||'|'||sum(liters) from "Refuel" where "userId"='${aId}'`) === '2|16.00' && sql(`select count(*) from "FinanceEntry" where "userId"='${aId}' and "autoKind"='abastecimento' and auto`) === '2', 'abastecimento vira despesa e calcula os litros pelo preço');
+  await A.reload(); ok(await A.isVisible('text=35 km/l'), 'mostra o consumo real medido entre dois tanques cheios');
+  ok(sql(`select "fuelPrice" from "Vehicle" where "userId"='${aId}'`) === '5.000', 'abastecimento atualiza o preço do litro do veículo');
+  await A.fill('#km', '15'); await A.waitForTimeout(200); const custoTela = (await A.locator('[data-custo]').innerText()).replace(/[^\d,]/g, '');
+  await A.click('button:has-text("Cobrar no orçamento")'); await A.waitForURL(/de=deslocamento/); await A.waitForTimeout(1500);
+  ok(custoTela === '4,29' && await A.inputValue('#travel') === custoTela, `cobrar no orçamento preenche o deslocamento do orçamento novo (${custoTela})`);
+  const eid = sql(`select "entryId" from "Refuel" where "userId"='${aId}' order by "createdAt" limit 1`);
+  await A.goto(B + '/painel/financeiro'); A.once('dialog', (d) => d.accept());
+  await A.locator('li', { hasText: 'Abastecimento · Moto · 8 L' }).first().locator('button:has-text("Excluir")').click(); await A.waitForTimeout(2500);
+  ok(sql(`select count(*) from "Refuel" where "userId"='${aId}'`) === '1' && sql(`select count(*) from "Refuel" where "entryId"='${eid}'`) === '0', 'excluir a despesa do abastecimento no financeiro remove o abastecimento');
+  sql(`delete from "FinanceEntry" where "userId"='${aId}' and "autoKind" in ('combustivel','abastecimento'); delete from "Vehicle" where "userId"='${aId}'`);
   await A.goto(B + '/painel/orcamentos/' + qid);
   await A.click('button:has-text("Voltar para")'); await A.waitForTimeout(2500);
   ok(sql(`select count(*) from "FinanceEntry" where "quoteId"='${qid}' and auto`) === '0', 'tirar a aprovação remove também as saídas da divisão');
@@ -261,7 +285,7 @@ async function makeQuote(p, client, beforeClick) {
   await dcs.locator('textarea[name=name]').fill('1. Nacionalidade – Art. 12 e 13\n- Direitos Políticos – Art. 14 ao 16'); await dcs.locator('button:has-text("Adicionar temas")').click(); await adm.waitForTimeout(2000);
   ok(sql(`select count(*) from "StudyTopic" t join "StudySubject" s on s.id=t."subjectId" where s."userId"='${admId}' and t.name in ('Nacionalidade – Art. 12 e 13','Direitos Políticos – Art. 14 ao 16')`) === '2', 'cola vários temas de uma vez (um por linha, sem os marcadores)');
   adm.once('dialog', (d) => d.accept()); await adm.click('button:has-text("Refazer cronograma")'); await adm.waitForTimeout(3500);
-  const bad = sql(`select count(*) from (select date, sum(minutes) m from "StudyTask" where "userId"='${admId}' and auto and kind in ('TEORIA','QUESTOES') and date > now() group by date) x where m <> (array[0,120,90,180,120,120,240])[extract(dow from date)::int + 1]`);
+  const bad = sql(`select count(*) from (select date, sum(minutes) m from "StudyTask" where "userId"='${admId}' and auto and kind in ('TEORIA','QUESTOES') and date::date > (now() at time zone 'America/Sao_Paulo')::date group by date) x where m <> (array[0,120,90,180,120,120,240])[extract(dow from date)::int + 1]`);
   ok(bad === '0', 'refazer cronograma distribui exatamente as horas de cada dia');
   ok(Number(sql(`select count(*) from "StudyTask" where "userId"='${admId}' and status='FEITO'`)) >= 1, 'refazer cronograma não apaga o que já foi feito');
 

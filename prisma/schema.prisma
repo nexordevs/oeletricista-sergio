@@ -11,7 +11,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DATABASE_URL_UNPOOLED") // conexão direta para migrações (Neon cria automaticamente na Vercel)
 }
@@ -90,23 +90,25 @@ model User {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  sessions      Session[]
-  resetTokens   PasswordResetToken[]
-  brand         Brand?
-  clients       Client[]
-  services      UserService[]
-  quotes        Quote[]
-  subscriptions Subscription[]
-  payments      Payment[]
-  finance       FinanceEntry[]
+  sessions         Session[]
+  resetTokens      PasswordResetToken[]
+  brand            Brand?
+  clients          Client[]
+  services         UserService[]
+  quotes           Quote[]
+  subscriptions    Subscription[]
+  payments         Payment[]
+  finance          FinanceEntry[]
   budgetCategories BudgetCategory[]
-  recurringBills RecurringBill[]
-  savingsGoals   SavingsGoal[]
-  studyPlan      StudyPlan?
-  studySubjects  StudySubject[]
-  studyTasks     StudyTask[]
-  questionLogs   StudyQuestionLog[]
-  quoteCounter  Int                  @default(0)
+  recurringBills   RecurringBill[]
+  savingsGoals     SavingsGoal[]
+  vehicles         Vehicle[]
+  refuels          Refuel[]
+  studyPlan        StudyPlan?
+  studySubjects    StudySubject[]
+  studyTasks       StudyTask[]
+  questionLogs     StudyQuestionLog[]
+  quoteCounter     Int                  @default(0)
 }
 
 model Session {
@@ -130,30 +132,30 @@ model PasswordResetToken {
 }
 
 model Brand {
-  id             String   @id @default(cuid())
-  userId         String   @unique
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  professionalName String
-  companyName    String?
-  document       String? // CPF ou CNPJ
-  phone          String?
-  whatsapp       String?
-  address        String?
-  email          String?
-  tagline        String?
-  primaryColor   String   @default("#0F2742")
-  accentColor    String   @default("#FFB400")
-  logo           Bytes?
-  logoMime       String?
-  signature      Bytes?
-  signatureMime  String?
-  defaultPaymentTerms String? @default("50% na aprovação e 50% na conclusão")
-  defaultExecution    String? @default("A combinar")
-  defaultValidityDays Int     @default(7)
-  autoRejectDays      Int     @default(7)
-  materialMarkup      Int     @default(0) // % de ganho somado ao custo do material da tabela // sem resposta após X dias → recusado automaticamente
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  professionalName    String
+  companyName         String?
+  document            String? // CPF ou CNPJ
+  phone               String?
+  whatsapp            String?
+  address             String?
+  email               String?
+  tagline             String?
+  primaryColor        String   @default("#0F2742")
+  accentColor         String   @default("#FFB400")
+  logo                Bytes?
+  logoMime            String?
+  signature           Bytes?
+  signatureMime       String?
+  defaultPaymentTerms String?  @default("50% na aprovação e 50% na conclusão")
+  defaultExecution    String?  @default("A combinar")
+  defaultValidityDays Int      @default(7)
+  autoRejectDays      Int      @default(7)
+  materialMarkup      Int      @default(0) // % de ganho somado ao custo do material da tabela // sem resposta após X dias → recusado automaticamente
   defaultNotes        String?
-  updatedAt      DateTime @updatedAt
+  updatedAt           DateTime @updatedAt
 }
 
 model Client {
@@ -190,19 +192,19 @@ model ServiceTemplate {
 
 // Tabela de preços individual de cada eletricista
 model UserService {
-  id         String           @id @default(cuid())
-  userId     String
-  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  templateId String?
-  template   ServiceTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  name       String
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId  String?
+  template    ServiceTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  name        String
   description String?
-  unit       String           @default("un")
-  price      Decimal          @db.Decimal(10, 2)
-  category   String           @default("Geral")
-  kind       ItemKind         @default(SERVICE)
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
+  unit        String           @default("un")
+  price       Decimal          @db.Decimal(10, 2)
+  category    String           @default("Geral")
+  kind        ItemKind         @default(SERVICE)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   @@unique([userId, templateId])
   @@index([userId])
@@ -210,41 +212,41 @@ model UserService {
 }
 
 model Quote {
-  id             String       @id @default(cuid())
-  userId         String
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  number         Int
-  clientId       String?
-  client         Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  number        Int
+  clientId      String?
+  client        Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
   // cópia dos dados do cliente no momento da emissão
-  clientName     String
-  clientPhone    String?
-  clientAddress  String?
-  title          String       @default("Orçamento de serviços elétricos")
-  status         QuoteStatus  @default(DRAFT)
-  travelFee      Decimal      @default(0) @db.Decimal(10, 2)
-  discountType   DiscountType @default(VALUE)
-  discountValue  Decimal      @default(0) @db.Decimal(10, 2)
-  subtotal       Decimal      @default(0) @db.Decimal(12, 2)
-  total          Decimal      @default(0) @db.Decimal(12, 2)
-  paymentTerms   String?
-  executionTime  String?
-  validityDays   Int          @default(7)
-  notes          String?
-  issuedAt       DateTime?
-  sentAt         DateTime?
-  viewedAt       DateTime?
-  decidedAt      DateTime?
-  autoRejected   Boolean      @default(false) // recusado automaticamente por falta de resposta
+  clientName    String
+  clientPhone   String?
+  clientAddress String?
+  title         String         @default("Orçamento de serviços elétricos")
+  status        QuoteStatus    @default(DRAFT)
+  travelFee     Decimal        @default(0) @db.Decimal(10, 2)
+  discountType  DiscountType   @default(VALUE)
+  discountValue Decimal        @default(0) @db.Decimal(10, 2)
+  subtotal      Decimal        @default(0) @db.Decimal(12, 2)
+  total         Decimal        @default(0) @db.Decimal(12, 2)
+  paymentTerms  String?
+  executionTime String?
+  validityDays  Int            @default(7)
+  notes         String?
+  issuedAt      DateTime?
+  sentAt        DateTime?
+  viewedAt      DateTime?
+  decidedAt     DateTime?
+  autoRejected  Boolean        @default(false) // recusado automaticamente por falta de resposta
   // Divisão do valor (só o eletricista vê): quanto foi para o ajudante e quanto custou o material
-  helperName     String?
-  helperAmount   Decimal      @default(0) @db.Decimal(12, 2)
-  materialCost   Decimal      @default(0) @db.Decimal(12, 2)
-  shareToken     String       @unique @default(cuid())
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  items          QuoteItem[]
-  finance        FinanceEntry[]
+  helperName    String?
+  helperAmount  Decimal        @default(0) @db.Decimal(12, 2)
+  materialCost  Decimal        @default(0) @db.Decimal(12, 2)
+  shareToken    String         @unique @default(cuid())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  items         QuoteItem[]
+  finance       FinanceEntry[]
 
   @@unique([userId, number])
   @@index([userId, status])
@@ -265,69 +267,69 @@ model QuoteItem {
 }
 
 model FinanceEntry {
-  id          String      @id @default(cuid())
+  id          String          @id @default(cuid())
   userId      String
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   type        FinanceType
   description String
-  amount      Decimal     @db.Decimal(12, 2)
+  amount      Decimal         @db.Decimal(12, 2)
   date        DateTime
   quoteId     String?
-  quote       Quote?      @relation(fields: [quoteId], references: [id], onDelete: SetNull)
-  auto        Boolean     @default(false) // criado automaticamente pela aprovação do orçamento
-  autoKind    String?     // null/"receita" = valor do orçamento · "ajudante" · "material" (divisão do valor)
-  categoryId  String?     // categoria do controle de gastos
+  quote       Quote?          @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  auto        Boolean         @default(false) // criado automaticamente pela aprovação do orçamento
+  autoKind    String? // null/"receita" = valor do orçamento · "ajudante" · "material" (divisão do valor)
+  categoryId  String? // categoria do controle de gastos
   category    BudgetCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  recurringId String?     // pagamento de conta fixa
-  recurring   RecurringBill? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
-  goalId      String?     // depósito em meta (dinheiro guardado, não é gasto)
-  goal        SavingsGoal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  createdAt   DateTime    @default(now())
+  recurringId String? // pagamento de conta fixa
+  recurring   RecurringBill?  @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  goalId      String? // depósito em meta (dinheiro guardado, não é gasto)
+  goal        SavingsGoal?    @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
 
   @@index([userId, date])
   @@index([quoteId])
 }
 
 model Plan {
-  id               String         @id @default(cuid())
-  slug             String         @unique
-  name             String
-  description      String?
-  priceMonthly     Decimal        @db.Decimal(10, 2)
-  priceYearly      Decimal        @db.Decimal(10, 2)
-  quoteLimit       Int? // null = ilimitado
-  featBrandFull    Boolean        @default(false) // cores e assinatura
-  featClientHistory Boolean       @default(false)
-  featStatus       Boolean        @default(false)
-  featWhatsapp     Boolean        @default(false)
-  featFinance      Boolean        @default(false)
-  featReports      Boolean        @default(false)
-  featCourses      Boolean        @default(false) // videoaulas para assinantes
-  highlight        Boolean        @default(false)
-  active           Boolean        @default(true)
-  sortOrder        Int            @default(0)
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
-  subscriptions    Subscription[]
-  manualUsers      User[]         @relation("ManualPlan")
+  id                String         @id @default(cuid())
+  slug              String         @unique
+  name              String
+  description       String?
+  priceMonthly      Decimal        @db.Decimal(10, 2)
+  priceYearly       Decimal        @db.Decimal(10, 2)
+  quoteLimit        Int? // null = ilimitado
+  featBrandFull     Boolean        @default(false) // cores e assinatura
+  featClientHistory Boolean        @default(false)
+  featStatus        Boolean        @default(false)
+  featWhatsapp      Boolean        @default(false)
+  featFinance       Boolean        @default(false)
+  featReports       Boolean        @default(false)
+  featCourses       Boolean        @default(false) // videoaulas para assinantes
+  highlight         Boolean        @default(false)
+  active            Boolean        @default(true)
+  sortOrder         Int            @default(0)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  subscriptions     Subscription[]
+  manualUsers       User[]         @relation("ManualPlan")
 }
 
 model Subscription {
-  id                 String             @id @default(cuid())
-  userId             String
-  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  planId             String
-  plan               Plan               @relation(fields: [planId], references: [id])
-  cycle              BillingCycle       @default(MONTHLY)
-  amount             Decimal            @db.Decimal(10, 2)
-  status             SubscriptionStatus @default(PENDING)
-  mpPreapprovalId    String?            @unique
-  mpStatus           String?
-  currentPeriodEnd   DateTime?
-  cancelledAt        DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  payments           Payment[]
+  id               String             @id @default(cuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId           String
+  plan             Plan               @relation(fields: [planId], references: [id])
+  cycle            BillingCycle       @default(MONTHLY)
+  amount           Decimal            @db.Decimal(10, 2)
+  status           SubscriptionStatus @default(PENDING)
+  mpPreapprovalId  String?            @unique
+  mpStatus         String?
+  currentPeriodEnd DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  payments         Payment[]
 
   @@index([userId, status])
 }
@@ -375,27 +377,27 @@ model SiteSetting {
 }
 
 model PortfolioService {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  title       String
-  summary     String
-  body        String
-  seoTitle    String?
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  title          String
+  summary        String
+  body           String
+  seoTitle       String?
   seoDescription String?
-  published   Boolean  @default(false)
-  sortOrder   Int      @default(0)
-  updatedAt   DateTime @updatedAt
+  published      Boolean  @default(false)
+  sortOrder      Int      @default(0)
+  updatedAt      DateTime @updatedAt
 }
 
 model PortfolioWork {
-  id          String         @id @default(cuid())
-  title       String
-  description String?
+  id           String           @id @default(cuid())
+  title        String
+  description  String?
   neighborhood String?
-  serviceSlug String?
-  published   Boolean        @default(true)
-  createdAt   DateTime       @default(now())
-  photos      PortfolioPhoto[]
+  serviceSlug  String?
+  published    Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  photos       PortfolioPhoto[]
 }
 
 model PortfolioPhoto {
@@ -429,9 +431,9 @@ model SiteImage {
 }
 
 model ServiceArea {
-  id        String  @id @default(cuid())
-  name      String  @unique
-  sortOrder Int     @default(0)
+  id        String @id @default(cuid())
+  name      String @unique
+  sortOrder Int    @default(0)
 }
 
 model LeadRequest {
@@ -494,14 +496,14 @@ model LessonProgress {
 
 // Controle de gastos: categorias com valor planejado por mês
 model BudgetCategory {
-  id        String         @id @default(cuid())
+  id        String          @id @default(cuid())
   userId    String
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
-  planned   Decimal        @default(0) @db.Decimal(12, 2)
-  group     BudgetGroup    @default(ESSENCIAL)
-  sortOrder Int            @default(0)
-  createdAt DateTime       @default(now())
+  planned   Decimal         @default(0) @db.Decimal(12, 2)
+  group     BudgetGroup     @default(ESSENCIAL)
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
   entries   FinanceEntry[]
   bills     RecurringBill[]
 
@@ -515,7 +517,7 @@ model RecurringBill {
   user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   name       String
   amount     Decimal         @db.Decimal(12, 2)
-  dueDay     Int             // 1 a 31 (meses curtos usam o último dia)
+  dueDay     Int // 1 a 31 (meses curtos usam o último dia)
   categoryId String?
   category   BudgetCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   active     Boolean         @default(true)
@@ -561,35 +563,35 @@ model StudyPlan {
   blockMinutes    Int       @default(60)
   weeklyQuestions Int       @default(300)
   studyDays       String    @default("1,2,3,4,5,6") // 0 = domingo
-  reviewDays      String    @default("1,7,15")      // revisões depois de estudar o assunto
-  simuladoEvery   Int       @default(15)            // simulado a cada X dias
-  dayMinutes      String?                           // minutos de estudo por dia da semana "dom,seg,...,sáb" (0 = descanso)
+  reviewDays      String    @default("1,7,15") // revisões depois de estudar o assunto
+  simuladoEvery   Int       @default(15) // simulado a cada X dias
+  dayMinutes      String? // minutos de estudo por dia da semana "dom,seg,...,sáb" (0 = descanso)
   startDate       DateTime  @default(now())
 }
 
 model StudySubject {
-  id        String       @id @default(cuid())
-  userId    String
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  weight    Int          @default(5) // nº de questões na prova (define a frequência no ciclo)
-  sortOrder Int          @default(0)
-  topics    StudyTopic[]
-  tasks     StudyTask[]
+  id           String             @id @default(cuid())
+  userId       String
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  weight       Int                @default(5) // nº de questões na prova (define a frequência no ciclo)
+  sortOrder    Int                @default(0)
+  topics       StudyTopic[]
+  tasks        StudyTask[]
   questionLogs StudyQuestionLog[]
 
   @@index([userId])
 }
 
 model StudyTopic {
-  id        String       @id @default(cuid())
-  subjectId String
-  subject   StudySubject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  name      String
-  sortOrder Int          @default(0)
-  studiedAt DateTime?
-  videoUrl  String?      // aula do YouTube escolhida para o tema
-  tasks     StudyTask[]
+  id           String             @id @default(cuid())
+  subjectId    String
+  subject      StudySubject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  name         String
+  sortOrder    Int                @default(0)
+  studiedAt    DateTime?
+  videoUrl     String? // aula do YouTube escolhida para o tema
+  tasks        StudyTask[]
   questionLogs StudyQuestionLog[]
 
   @@index([subjectId])
@@ -599,7 +601,7 @@ model StudyTask {
   id               String        @id @default(cuid())
   userId           String
   user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date             DateTime      // dia (12:00 UTC)
+  date             DateTime // dia (12:00 UTC)
   kind             StudyKind
   subjectId        String?
   subject          StudySubject? @relation(fields: [subjectId], references: [id], onDelete: Cascade)
@@ -624,7 +626,7 @@ model StudyQuestionLog {
   id        String        @id @default(cuid())
   userId    String
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date      DateTime      // dia (12:00 UTC)
+  date      DateTime // dia (12:00 UTC)
   subjectId String?
   subject   StudySubject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   topicId   String?
@@ -632,9 +634,41 @@ model StudyQuestionLog {
   questions Int
   correct   Int
   minutes   Int?
-  source    String?       // QConcursos, TEC, PDF, banca…
+  source    String? // QConcursos, TEC, PDF, banca…
   note      String?
   createdAt DateTime      @default(now())
 
   @@index([userId, date])
+}
+
+// Combustível: veículos do eletricista e abastecimentos (viram despesa no financeiro)
+model Vehicle {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  kmPerLiter Decimal  @db.Decimal(6, 2)
+  fuelPrice  Decimal  @db.Decimal(7, 3)
+  createdAt  DateTime @default(now())
+  refuels    Refuel[]
+
+  @@index([userId])
+}
+
+model Refuel {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  date      DateTime
+  liters    Decimal  @db.Decimal(8, 2)
+  total     Decimal  @db.Decimal(10, 2)
+  odometer  Int?
+  full      Boolean  @default(true)
+  entryId   String?  @unique
+  createdAt DateTime @default(now())
+
+  @@index([userId, date])
+  @@index([vehicleId])
 }

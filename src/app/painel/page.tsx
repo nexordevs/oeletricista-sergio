@@ -27,6 +27,8 @@ export default async function Dashboard() {
   const pending = c("SENT") + c("VIEWED");
   // Divisão do valor: o que foi para ajudante e material sai do aprovado → "ficou pra você"
   const apMes = Number(monthApproved._sum.total ?? 0), ajMes = Number(monthApproved._sum.helperAmount ?? 0), matMes = Number(monthApproved._sum.materialCost ?? 0);
+  // combustível lançado e ligado a orçamentos aprovados no mês também sai do que ficou pra você
+  const combMes = Number((await prisma.financeEntry.aggregate({ where: { userId: user.id, type: "EXPENSE", autoKind: "combustivel", quote: { status: "APPROVED", decidedAt: { gte: since } } }, _sum: { amount: true } }))._sum.amount ?? 0);
   const showNet = hasFeature(access, "finance");
 
   const steps = [
@@ -75,8 +77,8 @@ export default async function Dashboard() {
         {showNet && (
           <Link href="/painel/financeiro?aba=divisao" className="card border-l-4 border-l-brand bg-navy text-white transition hover:opacity-95">
             <p className="text-xs font-bold uppercase tracking-wide text-navy-soft">Ficou pra você este mês</p>
-            <p className="mt-1 text-2xl font-bold text-brand">{brl(apMes - ajMes - matMes)}</p>
-            <p className="text-xs text-navy-soft">{ajMes || matMes ? `− ajudante ${brl(ajMes)} · − material ${brl(matMes)}` : "Informe o ajudante e o material em cada orçamento aprovado →"}</p>
+            <p className="mt-1 text-2xl font-bold text-brand">{brl(apMes - ajMes - matMes - combMes)}</p>
+            <p className="text-xs text-navy-soft">{ajMes || matMes || combMes ? `− ajudante ${brl(ajMes)} · − material ${brl(matMes)}${combMes ? ` · − combustível ${brl(combMes)}` : ""}` : "Informe o ajudante e o material em cada orçamento aprovado →"}</p>
           </Link>
         )}
       </div>

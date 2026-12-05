@@ -39,7 +39,9 @@ export default async function Financeiro(props: { searchParams: Promise<{ m?: st
   if (aba === "divisao") {
     const quotes = await prisma.quote.findMany({ where: { userId: user.id, status: "APPROVED", decidedAt: { gte: start, lt: end } }, orderBy: { decidedAt: "desc" } });
     const sum = (f: (x: (typeof quotes)[number]) => number) => quotes.reduce((a, x) => a + f(x), 0);
-    const tot = sum((x) => Number(x.total)), helper = sum((x) => Number(x.helperAmount)), mat = sum((x) => Number(x.materialCost));
+    const comb = await prisma.financeEntry.groupBy({ by: ["quoteId"], where: { userId: user.id, type: "EXPENSE", autoKind: "combustivel", quoteId: { in: quotes.map((x) => x.id) } }, _sum: { amount: true } });
+    const combOf = (id: string) => Number(comb.find((c) => c.quoteId === id)?._sum.amount ?? 0);
+    const tot = sum((x) => Number(x.total)), helper = sum((x) => Number(x.helperAmount)), mat = sum((x) => Number(x.materialCost)), fuel = sum((x) => combOf(x.id));
     return (
       <div className="space-y-4">
         {tabs}{nav}
@@ -47,16 +49,16 @@ export default async function Financeiro(props: { searchParams: Promise<{ m?: st
           <div className="card"><p className="text-xs font-bold uppercase text-muted">Aprovado no mês</p><p className="text-xl font-bold text-navy">{brl(tot)}</p></div>
           <div className="card"><p className="text-xs font-bold uppercase text-muted">Pago a ajudantes</p><p className="text-xl font-bold text-red-700">{brl(helper)}</p></div>
           <div className="card"><p className="text-xs font-bold uppercase text-muted">Material</p><p className="text-xl font-bold text-red-700">{brl(mat)}</p></div>
-          <div className="card border-l-4 border-l-brand bg-navy text-white"><p className="text-xs font-bold uppercase text-navy-soft">Ficou pra você</p><p className="text-xl font-bold text-brand">{brl(tot - helper - mat)}</p></div>
+          <div className="card border-l-4 border-l-brand bg-navy text-white"><p className="text-xs font-bold uppercase text-navy-soft">Ficou pra você</p><p className="text-xl font-bold text-brand">{brl(tot - helper - mat - fuel)}</p>{fuel > 0 && <p className="text-xs text-navy-soft">já descontado {brl(fuel)} de combustível</p>}</div>
         </div>
         <p className="rounded-xl bg-white px-4 py-3 text-sm text-muted">Para cada orçamento aprovado, informe quanto foi para o ajudante e o custo do material. As saídas entram sozinhas em “Lançamentos”. 🔒 O cliente nunca vê.</p>
         {quotes.length === 0 ? <div className="card text-center text-muted">Nenhum orçamento aprovado neste mês.</div> : quotes.map((x) => {
-          const own = Number(x.total) - Number(x.helperAmount) - Number(x.materialCost);
+          const own = Number(x.total) - Number(x.helperAmount) - Number(x.materialCost) - combOf(x.id);
           const filled = Number(x.helperAmount) > 0 || Number(x.materialCost) > 0;
           return (
             <details key={x.id} className="card p-0" open={!filled && quotes.length <= 3}>
               <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-5 py-4">
-                <span><b className="block text-navy">#{String(x.number).padStart(3, "0")} · {x.clientName}</b><span className="text-xs text-muted">{fmtDate(x.decidedAt)} · total {brl(x.total)}{x.helperName ? ` · ajudante: ${x.helperName}` : ""}</span></span>
+                <span><b className="block text-navy">#{String(x.number).padStart(3, "0")} · {x.clientName}</b><span className="text-xs text-muted">{fmtDate(x.decidedAt)} · total {brl(x.total)}{x.helperName ? ` · ajudante: ${x.helperName}` : ""}{combOf(x.id) ? ` · combustível ${brl(combOf(x.id))}` : ""}</span></span>
                 <span className="text-right text-sm">{filled ? <><span className="block text-xs text-muted">ficou pra você</span><b className="text-green-700">{brl(own)}</b></> : <span className="badge bg-brand text-navy">Preencher divisão</span>}</span>
               </summary>
               <div className="border-t border-line p-5"><SplitForm id={x.id} total={Number(x.total)} helperName={x.helperName} helperAmount={Number(x.helperAmount)} materialCost={Number(x.materialCost)} approved compact /></div>
@@ -80,7 +82,7 @@ export default async function Financeiro(props: { searchParams: Promise<{ m?: st
         {entries.length === 0 ? <div className="card text-center text-muted">Nenhum lançamento neste mês.</div> : (
           <ul className="card divide-y divide-line p-0">{entries.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3">
-              <span><b className="block text-navy">{e.description}</b><span className="text-xs text-muted">{fmtDate(e.date)}{e.category && <span className="badge ml-2 bg-brand/30 text-navy">{e.category.name}</span>}{e.auto && <span className="badge ml-2 bg-light text-navy">{e.autoKind === "ajudante" ? "ajudante" : e.autoKind === "material" ? "material" : "automático"}</span>}</span></span>
+              <span><b className="block text-navy">{e.description}</b><span className="text-xs text-muted">{fmtDate(e.date)}{e.category && <span className="badge ml-2 bg-brand/30 text-navy">{e.category.name}</span>}{(e.auto || e.autoKind === "combustivel") && <span className="badge ml-2 bg-light text-navy">{e.autoKind === "ajudante" ? "ajudante" : e.autoKind === "material" ? "material" : e.autoKind === "abastecimento" ? "abastecimento" : e.autoKind === "combustivel" ? "deslocamento" : "automático"}</span>}</span></span>
               <span className="flex items-center gap-3"><b className={e.type === "INCOME" ? "text-green-700" : "text-red-700"}>{e.type === "INCOME" ? "+" : "−"} {brl(e.amount)}</b>
                 <form action={deleteEntry}><input type="hidden" name="id" value={e.id} /><ConfirmButton message="Excluir lançamento?" className="text-xs font-bold text-muted hover:text-red-700">Excluir</ConfirmButton></form></span>
             </li>))}

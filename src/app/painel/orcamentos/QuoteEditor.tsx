@@ -52,6 +52,11 @@ export function QuoteEditor({ initial, services, clients, blocked, defaultNotes,
     })]);
     setFromCalc(list.length);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Deslocamento vindo da calculadora de combustível ("Cobrar no orçamento")
+  useEffect(() => {
+    if (initial.id || !window.location.search.includes("de=deslocamento")) return;
+    try { const val = sessionStorage.getItem("calc-deslocamento"); sessionStorage.removeItem("calc-deslocamento"); if (val) set("travelFee", val); } catch { /* sem storage */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = useMemo(() => calcQuote({
     items: items.map((i) => ({ quantity: parse(i.quantity), unitPrice: parse(i.unitPrice) })),
     travelFee: parse(v.travelFee), discountType: v.discountType, discountValue: parse(v.discountValue),
